@@ -1,33 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "framer-motion";
 
 const trabajos = [
-  { id: 1, title: "Portón corredizo a medida" },
-  { id: 2, title: "Escalera metálica interior" },
-  { id: 3, title: "Cartelería para comercio" },
-  { id: 4, title: "Estructura de techo" },
-  { id: 5, title: "Reja de seguridad" },
-  { id: 6, title: "Baranda de acero inoxidable" },
+  {
+    id: 1,
+    title: "Portón corredizo a medida",
+    image: "/gallery/portones/portones-02.webp",
+  },
+  {
+    id: 2,
+    title: "Reja protectora exterior",
+    image: "/gallery/estructuras/estruc-03.webp",
+  },
+  {
+    id: 3,
+    title: "Cartelería para comercio",
+    image: "/gallery/carteleria/cartel-01.webp",
+  },
+  {
+    id: 4,
+    title: "Estructura de techo",
+    image: "/gallery/estructuras/estruc-01.webp",
+  },
+  {
+    id: 5,
+    title: "Reja de seguridad",
+    image: "/gallery/otros/otros-08.webp",
+  },
+  {
+    id: 6,
+    title: "Baranda de acero inoxidable",
+    image: "/gallery/barandas/barandas-01.webp",
+  },
 ];
-
-function PlaceholderIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1}
-      className="h-12 w-12 text-muted"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="9" cy="9" r="2" />
-      <path d="m21 15-5-5L5 21" />
-    </svg>
-  );
-}
 
 export default function TrabajosDestacados() {
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true, align: "start" });
@@ -76,8 +85,14 @@ export default function TrabajosDestacados() {
                   key={trabajo.id}
                   className="mr-4 flex min-w-0 flex-[0_0_85%] flex-col gap-3 sm:flex-[0_0_45%] lg:flex-[0_0_31%]"
                 >
-                  <div className="flex aspect-[4/3] items-center justify-center rounded-lg border border-border bg-surface">
-                    <PlaceholderIcon />
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface">
+                    <Image
+                      src={trabajo.image}
+                      alt={trabajo.title}
+                      fill
+                      sizes="(max-width: 640px) 85vw, (max-width: 1024px) 45vw, 31vw"
+                      className="object-cover"
+                    />
                   </div>
                   <span className="text-sm font-medium text-foreground">
                     {trabajo.title}
