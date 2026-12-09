@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Steel Mafa
 
-## Getting Started
+Landing de Steel Mafa (Next.js, export estático) publicada en Cloudflare Pages.
 
-First, run the development server:
+## Desarrollo
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000 (la galería usa las fotos de public/gallery)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para probar también la galería administrable y el panel `/admin` en local:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+echo 'ADMIN_PASSWORD=una-clave-de-prueba' > .dev.vars
+node scripts/seed-r2.mjs --local   # copia las fotos actuales a un R2 local
+npm run preview                    # http://localhost:8788
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Galería administrable (`/admin`)
 
-## Learn More
+El cliente entra a `https://<dominio>/admin` con una contraseña y puede subir, cambiar,
+reordenar y eliminar fotos de cada categoría. Los cambios se ven al instante, sin redeploy.
 
-To learn more about Next.js, take a look at the following resources:
+- Las fotos se guardan en el bucket R2 `steel-mafa-gallery`; el orden, en `manifest.json` dentro del bucket.
+- Las Pages Functions en `functions/api/` sirven la galería (`/api/gallery`, `/api/img/...`)
+  y el panel (`/api/admin/...`, protegido por `ADMIN_PASSWORD`).
+- El navegador achica las fotos a 1920 px y las pasa a WebP antes de subirlas.
+- Si la API no responde, la galería pública usa las fotos de `public/gallery` como respaldo.
+- "Trabajos destacados" sigue usando las fotos fijas de `public/gallery`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Puesta en marcha (una sola vez)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npx wrangler login
+npx wrangler r2 bucket create steel-mafa-gallery
+npx wrangler pages secret put ADMIN_PASSWORD --project-name steel-mafa
+npm run seed:r2      # copia las 46 fotos actuales al bucket
+npm run deploy
+```
 
-## Deploy on Vercel
+Si el proyecto de Pages tiene otro nombre, cambiá `name` en `wrangler.toml`.
+Si el binding de R2 no aparece tras el deploy, agregalo en el panel de Cloudflare:
+Pages → steel-mafa → Settings → Bindings → R2 bucket, variable `GALLERY`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run deploy     # next build && wrangler pages deploy
+```

@@ -1,0 +1,10 @@
+# Configuración de Cloudflare Pages para Steel Mafa.
+# Deploy: npm run build && npx wrangler pages deploy
+name = "steel-mafa"
+pages_build_output_dir = "out"
+compatibility_date = "2026-12-01"
+
+# Bucket R2 donde se guardan las fotos de la galería (las sube el cliente desde /admin).
+[[r2_buckets]]
+binding = "GALLERY"
+bucket_name = "steel-mafa-gallery"

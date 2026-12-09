@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { galleryData, galleryFilters, type GalleryCategory } from "@/data/gallery";
+import { galleryFilters, type GalleryCategory } from "@/data/gallery";
+import { useGallery } from "@/lib/useGallery";
 
 type FilterKey = "todo" | GalleryCategory;
 
@@ -12,21 +13,18 @@ type Photo = {
   category: GalleryCategory;
 };
 
-const allPhotos: Photo[] = (
-  Object.entries(galleryData) as [GalleryCategory, string[]][]
-).flatMap(([category, srcs]) => srcs.map((src) => ({ src, category })));
-
 export default function Galeria() {
   const [filter, setFilter] = useState<FilterKey>("todo");
   const [selected, setSelected] = useState<Photo | null>(null);
+  const gallery = useGallery();
 
-  const photos = useMemo(
-    () =>
-      filter === "todo"
-        ? allPhotos
-        : allPhotos.filter((p) => p.category === filter),
-    [filter]
-  );
+  const photos = useMemo(() => {
+    if (!gallery) return [];
+    const all: Photo[] = (
+      Object.entries(gallery) as [GalleryCategory, string[]][]
+    ).flatMap(([category, srcs]) => srcs.map((src) => ({ src, category })));
+    return filter === "todo" ? all : all.filter((p) => p.category === filter);
+  }, [gallery, filter]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -71,9 +69,18 @@ export default function Galeria() {
           ))}
         </div>
 
+        {!gallery && (
+          <p className="py-16 text-center text-muted">Cargando fotos…</p>
+        )}
+        {gallery && photos.length === 0 && (
+          <p className="py-16 text-center text-muted">
+            Todavía no hay fotos en esta categoría.
+          </p>
+        )}
+
         <AnimatePresence mode="wait">
           <motion.div
-            key={filter}
+            key={`${filter}-${gallery ? "ok" : "loading"}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
