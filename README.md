@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Steel Mafa
 
-## Getting Started
+Landing de Steel Mafa (Next.js, export estático) publicada en Cloudflare Pages.
 
-First, run the development server:
+## Desarrollo
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000 (la galería usa las fotos de public/gallery)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para probar también la galería administrable y el panel `/admin` en local:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+echo 'ADMIN_PASSWORD=una-clave-de-prueba' > .dev.vars
+npm run preview                    # http://localhost:8788 (KV local)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Después entrá a `/admin` y tocá "Cargar las fotos actuales".
 
-## Learn More
+## Galería administrable (`/admin`)
 
-To learn more about Next.js, take a look at the following resources:
+El cliente entra a `https://<dominio>/admin` con una contraseña y puede subir, cambiar,
+reordenar y eliminar fotos de cada categoría, y elegir qué fotos van en "Trabajos destacados"
+(con título y orden). Los cambios se ven al instante, sin redeploy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Las fotos se guardan en un namespace de **Workers KV** enlazado como `GALLERY`; el orden, en
+  la clave `manifest.json`, y los destacados, en `featured.json`. Plan gratis: 1 GB y 1.000
+  escrituras por día (cada foto subida usa 2). Los cambios pueden tardar hasta un minuto en verse
+  en todo el mundo.
+- Las Pages Functions en `functions/api/` sirven la galería (`/api/gallery`, `/api/featured`,
+  `/api/img/...`) y el panel (`/api/admin/...`, protegido por `ADMIN_PASSWORD`).
+- El navegador achica las fotos a 1920 px y las pasa a WebP antes de subirlas.
+- Mientras KV esté vacío, la galería y los destacados usan las fotos de `public/gallery`
+  (`src/data/gallery.ts` y `src/data/featured.ts`). El botón "Cargar las fotos actuales" de
+  `/admin` las copia a KV la primera vez.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Puesta en marcha (una sola vez, desde el panel de Cloudflare)
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Storage & Databases → KV → Create namespace: `steel-mafa-gallery`.
+2. Workers & Pages → steel-mafa → Settings → Bindings → Add → KV namespace:
+   variable `GALLERY`, namespace `steel-mafa-gallery` (Production y Preview).
+3. Settings → Variables and Secrets → Add → Secret `ADMIN_PASSWORD`.
+4. Mergear el PR (Pages despliega solo desde `main`).
+5. Entrar a `/admin` y tocar "Cargar las fotos actuales".

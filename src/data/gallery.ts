@@ -1,10 +1,18 @@
-export type GalleryCategory =
-  | "carteleria"
-  | "portones"
-  | "barandas"
-  | "estructuras"
-  | "puertas"
-  | "otros";
+export const galleryCategories = [
+  "carteleria",
+  "portones",
+  "barandas",
+  "estructuras",
+  "puertas",
+  "otros",
+] as const;
+
+export type GalleryCategory = (typeof galleryCategories)[number];
+
+/**
+ * Fotos incluidas en el sitio. Se usan como respaldo cuando la galería
+ * administrable (Workers KV, /admin) no está disponible, por ejemplo con `npm run dev`.
+ */
 
 export const galleryData: Record<GalleryCategory, string[]> = {
   carteleria: Array.from(
