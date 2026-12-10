@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { galleryFilters, type GalleryCategory } from "@/data/gallery";
+import { MAX_FEATURED, MAX_TITLE_LENGTH, type FeaturedItem } from "@/data/featured";
 import { photoUrl } from "@/lib/useGallery";
 
 type Manifest = Record<GalleryCategory, string[]>;
@@ -47,6 +48,8 @@ export default function AdminPanel() {
   const [password, setPassword] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [featured, setFeatured] = useState<FeaturedItem[]>([]);
+  const [titles, setTitles] = useState<Record<string, string>>({});
   const [category, setCategory] = useState<GalleryCategory>(categories[0].key);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -55,9 +58,14 @@ export default function AdminPanel() {
   const replaceKey = useRef<string | null>(null);
 
   const api = useCallback(
-    async (method: string, body?: FormData | object, pw = password) => {
+    async (
+      method: string,
+      body?: FormData | object,
+      pw = password,
+      path = "/api/admin/photos"
+    ) => {
       const res = await fetch(
-        method === "LOGIN" ? "/api/admin/login" : "/api/admin/photos",
+        method === "LOGIN" ? "/api/admin/login" : path,
         {
           method: method === "LOGIN" ? "POST" : method,
           headers: {
@@ -81,6 +89,13 @@ export default function AdminPanel() {
     [password]
   );
 
+  const loadFeatured = useCallback(async () => {
+    const res = await fetch("/api/featured", { cache: "no-store" });
+    const list: FeaturedItem[] = res.ok ? await res.json() : [];
+    setFeatured(list);
+    setTitles(Object.fromEntries(list.map((f) => [f.key, f.title])));
+  }, []);
+
   const login = useCallback(
     async (pw: string) => {
       try {
@@ -88,12 +103,13 @@ export default function AdminPanel() {
         sessionStorage.setItem(PASSWORD_KEY, pw);
         setPassword(pw);
         setManifest(await api("GET", undefined, pw));
+        await loadFeatured();
         setMessage(null);
       } catch (e) {
         setMessage({ text: (e as Error).message, error: true });
       }
     },
-    [api]
+    [api, loadFeatured]
   );
 
   useEffect(() => {
@@ -147,7 +163,9 @@ export default function AdminPanel() {
         const form = new FormData();
         form.set("key", key);
         form.set("file", await compress(file), file.name);
-        return api("PUT", form);
+        const next = await api("PUT", form);
+        await loadFeatured();
+        return next;
       },
       "Foto cambiada."
     );
@@ -156,11 +174,62 @@ export default function AdminPanel() {
 
   function onDelete(key: string) {
     if (!confirm("¿Eliminar esta foto de la galería? No se puede deshacer.")) return;
-    run("Eliminando…", () => api("DELETE", { key }), "Foto eliminada.");
+    run(
+      "Eliminando…",
+      async () => {
+        const next = await api("DELETE", { key });
+        await loadFeatured();
+        return next;
+      },
+      "Foto eliminada."
+    );
   }
 
   function onMove(key: string, direction: "up" | "down") {
     run("Moviendo…", () => api("PATCH", { key, direction }), "Orden actualizado.");
+  }
+
+  async function saveFeatured(list: FeaturedItem[], done: string) {
+    setBusy("Guardando destacados…");
+    setMessage(null);
+    try {
+      const saved: FeaturedItem[] = await api("PUT", list, password, "/api/admin/featured");
+      setFeatured(saved);
+      setTitles(Object.fromEntries(saved.map((f) => [f.key, f.title])));
+      setMessage({ text: done });
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function toggleFeatured(key: string) {
+    if (featured.some((f) => f.key === key)) {
+      saveFeatured(featured.filter((f) => f.key !== key), "Quitada de destacados.");
+    } else if (featured.length >= MAX_FEATURED) {
+      setMessage({ text: `Podés destacar hasta ${MAX_FEATURED} fotos.`, error: true });
+    } else {
+      saveFeatured([...featured, { key, title: "" }], "Agregada a destacados. Escribile un título arriba.");
+    }
+  }
+
+  function moveFeatured(index: number, delta: number) {
+    const list = [...featured];
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    saveFeatured(list, "Orden de destacados actualizado.");
+  }
+
+  function saveTitle(key: string) {
+    const title = (titles[key] ?? "").trim();
+    const current = featured.find((f) => f.key === key);
+    if (!current || current.title === title) return;
+    saveFeatured(
+      featured.map((f) => (f.key === key ? { ...f, title } : f)),
+      "Título guardado."
+    );
   }
 
   if (!password || !manifest) {
@@ -215,6 +284,69 @@ export default function AdminPanel() {
           >
             Cerrar sesión
           </button>
+        </div>
+
+        <div className="mb-12 rounded-lg border border-border bg-surface p-5">
+          <h2 className="font-display text-2xl tracking-wide">
+            TRABAJOS DESTACADOS ({featured.length}/{MAX_FEATURED})
+          </h2>
+          <p className="mb-4 mt-1 text-sm text-muted">
+            Aparecen en el carrusel de la página principal. Para agregar una foto, tocá
+            {" "}&quot;☆ Destacar&quot; en la galería de abajo.
+          </p>
+          {featured.length === 0 ? (
+            <p className="text-sm text-muted">Todavía no hay fotos destacadas.</p>
+          ) : (
+            <ol className="flex flex-col gap-3">
+              {featured.map((f, i) => (
+                <li key={f.key} className="flex flex-wrap items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoUrl(f.key)}
+                    alt=""
+                    className="h-14 w-20 rounded object-cover"
+                  />
+                  <input
+                    type="text"
+                    value={titles[f.key] ?? ""}
+                    maxLength={MAX_TITLE_LENGTH}
+                    placeholder="Título (ej: Portón corredizo a medida)"
+                    disabled={!!busy}
+                    onChange={(e) => setTitles({ ...titles, [f.key]: e.target.value })}
+                    onBlur={() => saveTitle(f.key)}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                  />
+                  <button
+                    type="button"
+                    disabled={!!busy || i === 0}
+                    onClick={() => moveFeatured(i, -1)}
+                    aria-label="Subir destacado"
+                    className="rounded border border-border px-2 py-1 disabled:opacity-30"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!busy || i === featured.length - 1}
+                    onClick={() => moveFeatured(i, 1)}
+                    aria-label="Bajar destacado"
+                    className="rounded border border-border px-2 py-1 disabled:opacity-30"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => toggleFeatured(f.key)}
+                    className="rounded border border-border px-2 py-1 text-sm hover:border-accent-orange disabled:opacity-30"
+                  >
+                    Quitar
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
 
         <div className="mb-6 flex flex-wrap gap-3">
@@ -301,6 +433,18 @@ export default function AdminPanel() {
                     className="rounded border border-border px-2 py-1 disabled:opacity-30"
                   >
                     →
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => toggleFeatured(key)}
+                    className={`rounded border px-2 py-1 disabled:opacity-30 ${
+                      featured.some((f) => f.key === key)
+                        ? "border-accent-orange text-accent-orange"
+                        : "border-border hover:border-accent-orange"
+                    }`}
+                  >
+                    {featured.some((f) => f.key === key) ? "★ Destacada" : "☆ Destacar"}
                   </button>
                   <button
                     type="button"

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["./**/*.ts", "../server/**/*.ts", "../src/data/gallery.ts"]
+  "include": ["./**/*.ts", "../server/**/*.ts", "../src/data/gallery.ts", "../src/data/featured.ts"]
 }

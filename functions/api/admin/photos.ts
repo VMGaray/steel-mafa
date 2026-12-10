@@ -11,6 +11,7 @@ import {
   readManifestOrEmpty,
   storeImage,
   writeManifest,
+  updateFeaturedKey,
   type Env,
 } from "../../../server/gallery";
 
@@ -44,6 +45,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
 
   manifest[found.category][found.index] = newKey;
   await writeManifest(env, manifest);
+  await updateFeaturedKey(env, oldKey as string, newKey);
   await env.GALLERY.delete(oldKey as string);
   return json(manifest);
 };
@@ -74,6 +76,7 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
 
   manifest[found.category].splice(found.index, 1);
   await writeManifest(env, manifest);
+  await updateFeaturedKey(env, body.key as string, null);
   await env.GALLERY.delete(body.key as string);
   return json(manifest);
 };

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { galleryCategories, galleryData, type GalleryCategory } from "@/data/gallery";
+import { defaultFeatured, type FeaturedItem } from "@/data/featured";
 
 export type GalleryPhotos = Record<GalleryCategory, string[]>;
 
@@ -39,4 +40,40 @@ export function useGallery(): GalleryPhotos | null {
   }, []);
 
   return photos;
+}
+
+/** URL de una foto de los destacados de respaldo (incluidas en public/gallery). */
+export function staticPhotoUrl(key: string): string {
+  return `/gallery/${key}`;
+}
+
+export type FeaturedPhoto = { src: string; title: string };
+
+/**
+ * Fotos de "Trabajos destacados" elegidas desde /admin.
+ * Si la API no responde, usa los destacados incluidos en el sitio. Devuelve null mientras carga.
+ */
+export function useFeatured(): FeaturedPhoto[] | null {
+  const [featured, setFeatured] = useState<FeaturedPhoto[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/featured", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((items: FeaturedItem[]) => {
+        if (!cancelled)
+          setFeatured(items.map((f) => ({ src: photoUrl(f.key), title: f.title })));
+      })
+      .catch(() => {
+        if (!cancelled)
+          setFeatured(
+            defaultFeatured.map((f) => ({ src: staticPhotoUrl(f.key), title: f.title }))
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return featured;
 }

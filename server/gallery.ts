@@ -1,5 +1,6 @@
 // Lógica compartida por las Pages Functions de la galería (corre en Cloudflare, no en Next).
 import { galleryCategories, type GalleryCategory } from "../src/data/gallery";
+import { MAX_FEATURED, MAX_TITLE_LENGTH, type FeaturedItem } from "../src/data/featured";
 
 export interface Env {
   GALLERY: R2Bucket;
@@ -10,6 +11,7 @@ export interface Env {
 export type Manifest = Record<GalleryCategory, string[]>;
 
 const MANIFEST_KEY = "manifest.json";
+const FEATURED_KEY = "featured.json";
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const EXTENSIONS: Record<string, string> = {
@@ -50,6 +52,60 @@ export async function writeManifest(env: Env, manifest: Manifest): Promise<void>
   await env.GALLERY.put(MANIFEST_KEY, JSON.stringify(manifest), {
     httpMetadata: { contentType: "application/json" },
   });
+}
+
+/** Devuelve null si todavía no se eligieron destacados en R2. */
+export async function readFeatured(env: Env): Promise<FeaturedItem[] | null> {
+  const obj = await env.GALLERY.get(FEATURED_KEY);
+  if (!obj) return null;
+  const data = await obj.json().catch(() => null);
+  return Array.isArray(data) ? data.filter(isFeaturedItem) : [];
+}
+
+export async function writeFeatured(env: Env, featured: FeaturedItem[]): Promise<void> {
+  await env.GALLERY.put(FEATURED_KEY, JSON.stringify(featured), {
+    httpMetadata: { contentType: "application/json" },
+  });
+}
+
+function isFeaturedItem(value: unknown): value is FeaturedItem {
+  const v = value as FeaturedItem;
+  return typeof v?.key === "string" && typeof v?.title === "string";
+}
+
+/** Valida la lista que manda el panel: fotos existentes, sin repetir, títulos cortos. */
+export function parseFeatured(
+  body: unknown,
+  manifest: Manifest
+): FeaturedItem[] | string {
+  if (!Array.isArray(body)) return "Lista de destacados inválida.";
+  if (body.length > MAX_FEATURED) return `Podés destacar hasta ${MAX_FEATURED} fotos.`;
+  const seen = new Set<string>();
+  const list: FeaturedItem[] = [];
+  for (const item of body) {
+    if (!isFeaturedItem(item)) return "Lista de destacados inválida.";
+    if (!findPhoto(manifest, item.key)) return "Una de las fotos destacadas ya no existe.";
+    if (seen.has(item.key)) continue;
+    seen.add(item.key);
+    list.push({ key: item.key, title: item.title.trim().slice(0, MAX_TITLE_LENGTH) });
+  }
+  return list;
+}
+
+/** Mantiene los destacados al día cuando se cambia (newKey) o elimina (null) una foto. */
+export async function updateFeaturedKey(
+  env: Env,
+  oldKey: string,
+  newKey: string | null
+): Promise<void> {
+  const featured = await readFeatured(env);
+  if (!featured?.some((f) => f.key === oldKey)) return;
+  await writeFeatured(
+    env,
+    newKey
+      ? featured.map((f) => (f.key === oldKey ? { ...f, key: newKey } : f))
+      : featured.filter((f) => f.key !== oldKey)
+  );
 }
 
 export function findPhoto(

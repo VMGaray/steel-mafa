@@ -4,43 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "framer-motion";
+import { useFeatured } from "@/lib/useGallery";
 
-const trabajos = [
-  {
-    id: 1,
-    title: "Portón corredizo a medida",
-    image: "/gallery/portones/portones-02.webp",
-  },
-  {
-    id: 2,
-    title: "Reja protectora exterior",
-    image: "/gallery/estructuras/estruc-03.webp",
-  },
-  {
-    id: 3,
-    title: "Cartelería para comercio",
-    image: "/gallery/carteleria/cartel-01.webp",
-  },
-  {
-    id: 4,
-    title: "Estructura de techo",
-    image: "/gallery/estructuras/estruc-01.webp",
-  },
-  {
-    id: 5,
-    title: "Reja de seguridad",
-    image: "/gallery/otros/otros-08.webp",
-  },
-  {
-    id: 6,
-    title: "Baranda de acero inoxidable",
-    image: "/gallery/barandas/barandas-01.webp",
-  },
-];
 
 export default function TrabajosDestacados() {
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true, align: "start" });
   const [selected, setSelected] = useState(0);
+  const trabajos = useFeatured() ?? [];
 
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
@@ -82,12 +52,12 @@ export default function TrabajosDestacados() {
             <div className="flex">
               {trabajos.map((trabajo) => (
                 <div
-                  key={trabajo.id}
+                  key={trabajo.src}
                   className="mr-4 flex min-w-0 flex-[0_0_85%] flex-col gap-3 sm:flex-[0_0_45%] lg:flex-[0_0_31%]"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface">
                     <Image
-                      src={trabajo.image}
+                      src={trabajo.src}
                       alt={trabajo.title}
                       fill
                       sizes="(max-width: 640px) 85vw, (max-width: 1024px) 45vw, 31vw"
@@ -123,7 +93,7 @@ export default function TrabajosDestacados() {
         <div className="mt-6 flex justify-center gap-2">
           {trabajos.map((trabajo, i) => (
             <button
-              key={trabajo.id}
+              key={trabajo.src}
               type="button"
               onClick={() => scrollTo(i)}
               aria-label={`Ir al trabajo ${i + 1}`}

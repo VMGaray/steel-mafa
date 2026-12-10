@@ -20,14 +20,16 @@ npm run preview                    # http://localhost:8788
 ## Galería administrable (`/admin`)
 
 El cliente entra a `https://<dominio>/admin` con una contraseña y puede subir, cambiar,
-reordenar y eliminar fotos de cada categoría. Los cambios se ven al instante, sin redeploy.
+reordenar y eliminar fotos de cada categoría, y elegir qué fotos van en "Trabajos destacados"
+(con título y orden). Los cambios se ven al instante, sin redeploy.
 
-- Las fotos se guardan en el bucket R2 `steel-mafa-gallery`; el orden, en `manifest.json` dentro del bucket.
+- Las fotos se guardan en el bucket R2 `steel-mafa-gallery`; el orden, en `manifest.json`, y los
+  destacados, en `featured.json`, dentro del bucket.
 - Las Pages Functions en `functions/api/` sirven la galería (`/api/gallery`, `/api/img/...`)
   y el panel (`/api/admin/...`, protegido por `ADMIN_PASSWORD`).
 - El navegador achica las fotos a 1920 px y las pasa a WebP antes de subirlas.
-- Si la API no responde, la galería pública usa las fotos de `public/gallery` como respaldo.
-- "Trabajos destacados" sigue usando las fotos fijas de `public/gallery`.
+- Si la API no responde o el bucket está vacío, la galería y los destacados usan las fotos de
+  `public/gallery` (`src/data/gallery.ts` y `src/data/featured.ts`) como respaldo.
 
 ### Puesta en marcha (una sola vez)
 
@@ -35,8 +37,8 @@ reordenar y eliminar fotos de cada categoría. Los cambios se ven al instante, s
 npx wrangler login
 npx wrangler r2 bucket create steel-mafa-gallery
 npx wrangler pages secret put ADMIN_PASSWORD --project-name steel-mafa
-npm run seed:r2      # copia las 46 fotos actuales al bucket
-npm run deploy
+# mergear el PR (Pages despliega solo desde main)
+npm run seed:r2      # copia las 46 fotos actuales y los destacados al bucket
 ```
 
 Si el proyecto de Pages tiene otro nombre, cambiá `name` en `wrangler.toml`.
