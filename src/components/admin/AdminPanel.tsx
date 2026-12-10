@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { galleryFilters, type GalleryCategory } from "@/data/gallery";
+import { galleryData, galleryFilters, type GalleryCategory } from "@/data/gallery";
 import { MAX_FEATURED, MAX_TITLE_LENGTH, type FeaturedItem } from "@/data/featured";
 import { photoUrl } from "@/lib/useGallery";
 
@@ -49,6 +49,7 @@ export default function AdminPanel() {
   const [input, setInput] = useState("");
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [featured, setFeatured] = useState<FeaturedItem[]>([]);
+  const [empty, setEmpty] = useState(false);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [category, setCategory] = useState<GalleryCategory>(categories[0].key);
   const [busy, setBusy] = useState<string | null>(null);
@@ -103,6 +104,8 @@ export default function AdminPanel() {
         sessionStorage.setItem(PASSWORD_KEY, pw);
         setPassword(pw);
         setManifest(await api("GET", undefined, pw));
+        const gallery = await fetch("/api/gallery", { cache: "no-store" });
+        setEmpty(gallery.status === 404);
         await loadFeatured();
         setMessage(null);
       } catch (e) {
@@ -187,6 +190,29 @@ export default function AdminPanel() {
 
   function onMove(key: string, direction: "up" | "down") {
     run("Moviendo…", () => api("PATCH", { key, direction }), "Orden actualizado.");
+  }
+
+  /** Copia a KV las fotos que ya tiene el sitio, una por una (solo la primera vez). */
+  async function importCurrent() {
+    const all = Object.values(galleryData).flat();
+    await run(
+      "Cargando…",
+      async () => {
+        for (const [i, src] of all.entries()) {
+          setBusy(`Cargando fotos actuales: ${i + 1} de ${all.length}…`);
+          const blob = await (await fetch(src)).blob();
+          const form = new FormData();
+          form.set("key", src.replace(/^\/gallery\//, ""));
+          form.set("file", new File([blob], src.split("/").pop()!, { type: "image/webp" }));
+          await api("POST", form, password, "/api/admin/import");
+        }
+        const next = await api("POST", { finish: true }, password, "/api/admin/import");
+        setEmpty(false);
+        await loadFeatured();
+        return next;
+      },
+      "Listo: se cargaron las fotos actuales."
+    );
   }
 
   async function saveFeatured(list: FeaturedItem[], done: string) {
@@ -286,6 +312,25 @@ export default function AdminPanel() {
           </button>
         </div>
 
+        {empty && (
+          <div className="mb-8 rounded-lg border border-accent-orange bg-surface p-5">
+            <p className="mb-3">
+              La galería administrable está vacía. Por ahora la web muestra las fotos de
+              siempre. Cargalas acá una sola vez para poder editarlas.
+            </p>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={importCurrent}
+              className="rounded-full bg-accent-orange px-6 py-3 font-medium text-white disabled:opacity-50"
+            >
+              Cargar las fotos actuales
+            </button>
+          </div>
+        )}
+
+        {!empty && (
+        <>
         <div className="mb-12 rounded-lg border border-border bg-surface p-5">
           <h2 className="font-display text-2xl tracking-wide">
             TRABAJOS DESTACADOS ({featured.length}/{MAX_FEATURED})
@@ -469,6 +514,8 @@ export default function AdminPanel() {
               </div>
             ))}
           </div>
+        )}
+        </>
         )}
       </div>
     </section>

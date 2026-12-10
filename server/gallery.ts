@@ -1,20 +1,27 @@
 // Lógica compartida por las Pages Functions de la galería (corre en Cloudflare, no en Next).
+// Todo se guarda en Workers KV (plan gratis: 1 GB y 1.000 escrituras por día).
 import { galleryCategories, type GalleryCategory } from "../src/data/gallery";
-import { MAX_FEATURED, MAX_TITLE_LENGTH, type FeaturedItem } from "../src/data/featured";
+import {
+  MAX_FEATURED,
+  MAX_TITLE_LENGTH,
+  type FeaturedItem,
+} from "../src/data/featured";
 
 export interface Env {
-  GALLERY: R2Bucket;
+  /** Namespace de Workers KV con las fotos, manifest.json y featured.json. */
+  GALLERY: KVNamespace;
   ADMIN_PASSWORD?: string;
 }
 
-/** Orden de las fotos por categoría: claves de objetos en R2. */
+/** Orden de las fotos por categoría: claves de las fotos en KV. */
 export type Manifest = Record<GalleryCategory, string[]>;
 
 const MANIFEST_KEY = "manifest.json";
 const FEATURED_KEY = "featured.json";
+// KV acepta hasta 25 MiB por valor; el panel ya achica las fotos a ~300 KB antes de subirlas.
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-const EXTENSIONS: Record<string, string> = {
+export const EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -32,11 +39,13 @@ function emptyManifest(): Manifest {
   return Object.fromEntries(galleryCategories.map((c) => [c, []])) as unknown as Manifest;
 }
 
-/** Devuelve null si todavía no se cargó ninguna galería en R2. */
+/** Metadata guardada junto a cada foto en KV. */
+export type PhotoMetadata = { contentType: string };
+
+/** Devuelve null si todavía no se cargó ninguna galería en KV. */
 export async function readManifest(env: Env): Promise<Manifest | null> {
-  const obj = await env.GALLERY.get(MANIFEST_KEY);
-  if (!obj) return null;
-  const data = (await obj.json()) as Partial<Manifest>;
+  const data = await env.GALLERY.get<Partial<Manifest>>(MANIFEST_KEY, "json");
+  if (!data) return null;
   const manifest = emptyManifest();
   for (const c of galleryCategories) {
     if (Array.isArray(data[c])) manifest[c] = data[c]!.filter((k) => typeof k === "string");
@@ -49,23 +58,18 @@ export async function readManifestOrEmpty(env: Env): Promise<Manifest> {
 }
 
 export async function writeManifest(env: Env, manifest: Manifest): Promise<void> {
-  await env.GALLERY.put(MANIFEST_KEY, JSON.stringify(manifest), {
-    httpMetadata: { contentType: "application/json" },
-  });
+  await env.GALLERY.put(MANIFEST_KEY, JSON.stringify(manifest));
 }
 
-/** Devuelve null si todavía no se eligieron destacados en R2. */
+/** Devuelve null si todavía no se eligieron destacados en KV. */
 export async function readFeatured(env: Env): Promise<FeaturedItem[] | null> {
-  const obj = await env.GALLERY.get(FEATURED_KEY);
-  if (!obj) return null;
-  const data = await obj.json().catch(() => null);
+  const data = await env.GALLERY.get<unknown>(FEATURED_KEY, "json");
+  if (data === null) return null;
   return Array.isArray(data) ? data.filter(isFeaturedItem) : [];
 }
 
 export async function writeFeatured(env: Env, featured: FeaturedItem[]): Promise<void> {
-  await env.GALLERY.put(FEATURED_KEY, JSON.stringify(featured), {
-    httpMetadata: { contentType: "application/json" },
-  });
+  await env.GALLERY.put(FEATURED_KEY, JSON.stringify(featured));
 }
 
 function isFeaturedItem(value: unknown): value is FeaturedItem {
@@ -119,7 +123,7 @@ export function findPhoto(
   return null;
 }
 
-/** Valida el archivo subido y lo guarda en R2 con una clave nueva y única. */
+/** Valida el archivo subido y lo guarda en KV con una clave nueva y única. */
 export async function storeImage(
   env: Env,
   category: GalleryCategory,
@@ -131,10 +135,14 @@ export async function storeImage(
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "La foto supera los 10 MB." }, 400);
 
   const key = `${category}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
-  await env.GALLERY.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type },
-  });
+  await putPhoto(env, key, file);
   return key;
+}
+
+export async function putPhoto(env: Env, key: string, file: File): Promise<void> {
+  await env.GALLERY.put(key, await file.arrayBuffer(), {
+    metadata: { contentType: file.type } satisfies PhotoMetadata,
+  });
 }
 
 export function json(body: unknown, status = 200): Response {

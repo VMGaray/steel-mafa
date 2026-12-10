@@ -7,9 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "deploy": "next build && wrangler pages deploy",
-    "preview": "next build && wrangler pages dev",
-    "seed:r2": "node scripts/seed-r2.mjs"
+    "preview": "next build && wrangler pages dev out --kv GALLERY --compatibility-date 2026-12-01"
   },
   "dependencies": {
     "embla-carousel-react": "^8.6.0",

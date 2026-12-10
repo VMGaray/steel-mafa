@@ -17,7 +17,7 @@ export function manifestToPhotos(manifest: Partial<Record<GalleryCategory, strin
 }
 
 /**
- * Fotos de la galería administrada desde /admin (Cloudflare R2).
+ * Fotos de la galería administrada desde /admin (Cloudflare Workers KV).
  * Si la API no responde (por ejemplo con `npm run dev`), usa las fotos incluidas en el sitio.
  * Devuelve null mientras carga.
  */

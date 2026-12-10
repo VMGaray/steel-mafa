@@ -11,7 +11,7 @@ export type GalleryCategory = (typeof galleryCategories)[number];
 
 /**
  * Fotos incluidas en el sitio. Se usan como respaldo cuando la galería
- * administrable (R2, /admin) no está disponible, por ejemplo con `npm run dev`.
+ * administrable (Workers KV, /admin) no está disponible, por ejemplo con `npm run dev`.
  */
 
 export const galleryData: Record<GalleryCategory, string[]> = {

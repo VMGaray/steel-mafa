@@ -6,7 +6,7 @@ export const MAX_TITLE_LENGTH = 80;
 
 /**
  * Destacados incluidos en el sitio. Se usan como respaldo cuando la galería
- * administrable (R2, /admin) no está disponible, y para cargar el bucket la primera vez.
+ * administrable (Workers KV, /admin) no está disponible, y para la carga inicial desde /admin.
  */
 export const defaultFeatured: FeaturedItem[] = [
   { key: "portones/portones-02.webp", title: "Portón corredizo a medida" },
